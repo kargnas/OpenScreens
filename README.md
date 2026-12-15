@@ -353,7 +353,8 @@ to the same Macs. What OpenScreens adds:
 - **Check Connection** tries a computer in each of its modes, one after
   another, with a connection that only watches. It says which modes show
   the screen, how soon and with how much data, and keeps the first that
-  works if you ask it to.
+  works if you ask it to. A computer over Remote Desktop has no modes to
+  try, and a Mac someone else is using is left alone until no one is.
 - Zoom, pan, fit, fill and actual size. A reconnect picks up where it left
   off, with the last picture still faintly there.
 

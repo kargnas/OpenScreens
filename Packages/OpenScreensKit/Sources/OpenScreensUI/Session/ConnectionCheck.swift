@@ -83,9 +83,11 @@ public final class ConnectionCheck: Identifiable {
     }
 
     /// High Performance first when the computer can have it, then each mode
-    /// in Millions and, where Colours is used, Thousands of Colours.
+    /// in Millions and, where Colours is used, Thousands of Colours. None
+    /// over Remote Desktop, which has no mode or Colours to choose.
     static func trials(for computer: Computer) -> [Trial] {
-        QualityMode.allCases.flatMap { quality -> [Trial] in
+        guard computer.remoteProtocol == .vnc else { return [] }
+        return QualityMode.allCases.flatMap { quality -> [Trial] in
             if quality == .highPerformance, !computer.kind.isApple || computer.ssh.isEnabled {
                 // It needs a Mac, and its picture travels over UDP, which a
                 // tunnel does not carry.
@@ -134,6 +136,10 @@ public final class ConnectionCheck: Identifiable {
         interruption = nil
         outcomes = [:]
         defer { isRunning = false }
+        guard !trials.isEmpty else {
+            interruption = "\(computer.displayName) connects over Remote Desktop, which shows the screen in one way only, so there is nothing to compare."
+            return
+        }
 
         for trial in trials {
             outcomes[trial.id] = .trying
@@ -154,6 +160,10 @@ public final class ConnectionCheck: Identifiable {
     private enum Interruption: Error {
         case signIn
         case trust
+        /// A Mac someone else is using asks, on every connection, whether to
+        /// share their screen or log in to a separate session. Either answer
+        /// changes the Mac, which a check that only watches must not do.
+        case inUse
 
         func message(for computer: Computer) -> String {
             switch self {
@@ -161,6 +171,8 @@ public final class ConnectionCheck: Identifiable {
                 "Connect to \(computer.displayName) once and save its password, then check again."
             case .trust:
                 "Connect to \(computer.displayName) once and decide whether to trust it, then check again."
+            case .inUse:
+                "Someone else is using \(computer.displayName). Check again when no one is."
             }
         }
     }
@@ -177,8 +189,11 @@ public final class ConnectionCheck: Identifiable {
             switch session.phase {
             case .awaitingCredentials: throw Interruption.signIn
             case .awaitingHostKey: throw Interruption.trust
+            case .awaitingSessionChoice: throw Interruption.inUse
             case .failed(let message): return .failed(message)
-            default: break
+            // Every phase is named, so one added later has to be decided
+            // here: a question nobody answers only times the try out.
+            case .idle, .connecting, .connected, .reconnecting, .ended: break
             }
             if let reason = session.fallbackReason {
                 // A mode that gave up has said why; one that went on in
