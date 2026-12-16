@@ -125,4 +125,20 @@ struct ConnectionCheckTests {
             "Full Quality, Millions of Colours", "Full Quality, Thousands of Colours",
         ])
     }
+
+    /// Remote Desktop has no mode or Colours to choose, and none to save.
+    @Test func aRemoteDesktopComputerIsNotTriedAndSaysWhy() async throws {
+        let model = try makeModel()
+        let pc = model.library.add(Computer(
+            name: "PC", host: "127.0.0.1", port: 1, kind: .windows, remoteProtocol: .rdp))
+        let check = ConnectionCheck(
+            computer: pc, sessions: model.sessions, library: model.library,
+            patience: { _ in .seconds(10) }, measuring: .milliseconds(200))
+
+        await check.run()
+
+        #expect(check.trials.isEmpty)
+        #expect(check.recommendation == nil)
+        #expect(check.interruption?.contains("Remote Desktop") == true)
+    }
 }
